@@ -329,6 +329,15 @@ function buildBanner({ onAdd, insight }) {
 	});
 	keepOnTop.observe(document.documentElement, { childList: true });
 
+	// Used when the "Show Rocus icon on pages" setting is switched off while
+	// this page is open. A plain host.remove() isn't enough: keepOnTop would
+	// see the removal and put the icon straight back.
+	host._rocusTeardown = () => {
+		keepOnTop.disconnect();
+		document.removeEventListener("mousemove", trackHover);
+		host.remove();
+	};
+
 	requestAnimationFrame(() => {
 		addBtn.classList.add("visible");
 		if (insight?.text) {
@@ -378,8 +387,21 @@ async function init() {
 	const normalizedUrl = normalizeUrlForDedup(window.location.href);
 	const addedKey = `rq_added_${normalizedUrl}`;
 
-	const stored = await chrome.storage.local.get([addedKey]);
+	const stored = await chrome.storage.local.get([addedKey, "showQuickAddIcon"]);
 	if (stored[addedKey]) return; // already saved this exact URL
+	// Popup setting "Show Rocus icon on pages". Only an explicit false hides
+	// it, so the icon stays on for everyone who never touched the setting.
+	if (stored.showQuickAddIcon === false) return;
+
+	// Turning the setting off in the popup removes the icon from pages that
+	// are already open; turning it back on applies from the next page load.
+	chrome.storage.onChanged.addListener((changes, area) => {
+		if (area === "local" && changes.showQuickAddIcon?.newValue === false) {
+			const host = document.getElementById("rocus-quick-add-host");
+			if (host?._rocusTeardown) host._rocusTeardown();
+			else host?.remove();
+		}
+	});
 
 	const { pendingInsight } = await chrome.storage.local.get(["pendingInsight"]);
 

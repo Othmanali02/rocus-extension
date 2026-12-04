@@ -8,6 +8,18 @@ import { createRocusSwirl } from "./rocus-swirl.js";
 let currentUrl = "";
 let albums = [];
 
+// "Show Rocus icon on pages" setting. Wired on its own, before the
+// connection check below, so it works even when Rocus isn't open.
+document.addEventListener("DOMContentLoaded", async () => {
+	const toggle = document.getElementById("showIconToggle");
+	if (!toggle) return;
+	const { showQuickAddIcon } = await chrome.storage.local.get("showQuickAddIcon");
+	toggle.checked = showQuickAddIcon !== false;
+	toggle.addEventListener("change", () => {
+		chrome.storage.local.set({ showQuickAddIcon: toggle.checked });
+	});
+});
+
 // Initialize popup
 document.addEventListener("DOMContentLoaded", async () => {
 	// Get current tab URL
